@@ -486,12 +486,15 @@ impl DeskMonitor {
 
     fn displays_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some((width, height, _)) = self.placed
-            && crate::shell::desk::reposition(self.hwnd, self.settings.position)
+            && let Some(restored) =
+                crate::shell::desk::reposition(self.hwnd, self.settings.position)
         {
-            // Moving can synchronously change the platform DPI. Measure the
-            // frame at that scale and use the same anchor as on first show.
+            // Moving can synchronously change the platform DPI. Refit at
+            // that scale, keeping the live anchor if the saved one is off-screen.
             window.bounds_changed(cx);
-            self.placed = None;
+            if restored {
+                self.placed = None;
+            }
             self.place(width, height, window, cx);
         }
     }

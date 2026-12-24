@@ -511,9 +511,10 @@ fn menu(hwnd: HWND) {
 
 /// Restore the saved client origin if its display is back. Otherwise keep
 /// the live window on the nearest work area, without reporting a drag.
-/// The first move lets GPUI adopt the destination DPI before the view
-/// fits its measured content at the saved position again.
-pub(crate) fn reposition(window: super::WindowHandle, saved: Option<[i32; 2]>) -> bool {
+/// The move lets GPUI adopt the destination DPI before the view refits.
+/// Returns whether the saved origin was restored, or `None` if the window
+/// could not be positioned or is hidden.
+pub(crate) fn reposition(window: super::WindowHandle, saved: Option<[i32; 2]>) -> Option<bool> {
     let hwnd = window.0;
     let (x, y) = position(window);
     let mut client = RECT::default();
@@ -523,21 +524,19 @@ pub(crate) fn reposition(window: super::WindowHandle, saved: Option<[i32; 2]>) -
         || client.right <= 0
         || client.bottom <= 0
     {
-        return false;
+        return None;
     }
-    let Some((target, restore)) = after_display_change(
+    let (target, restored) = after_display_change(
         saved,
         (x, y),
         (client.right, client.bottom),
         saved_work,
         work_area,
-    ) else {
-        return false;
-    };
+    )?;
     if target != (x, y) {
         move_client(hwnd, target.0, target.1);
     }
-    restore && visible(window)
+    visible(window).then_some(restored)
 }
 
 fn after_display_change(
